@@ -13,6 +13,20 @@ internal enum class DifferenceKind {
     IDENTICAL
 }
 
+internal data class FileMetadata(val size: Long, val modified: Long)
+
+internal fun classifyDifference(
+    source: FileMetadata?,
+    destination: FileMetadata?
+): DifferenceKind = when {
+    source == null -> DifferenceKind.DESTINATION_ONLY
+    destination == null -> DifferenceKind.SOURCE_ONLY
+    source.size != destination.size -> DifferenceKind.DIFFERENT
+    source.modified <= 0L || destination.modified <= 0L -> DifferenceKind.IDENTICAL
+    kotlin.math.abs(source.modified - destination.modified) <= 2_000L -> DifferenceKind.IDENTICAL
+    else -> DifferenceKind.DIFFERENT
+}
+
 internal data class ComparedFile(
     val relativePath: String,
     val kind: DifferenceKind,
@@ -58,12 +72,10 @@ internal object FolderComparisonEngine {
         val compared = allPaths.map { path ->
             val source = sourceFiles[path]
             val destination = destinationFiles[path]
-            val kind = when {
-                source == null -> DifferenceKind.DESTINATION_ONLY
-                destination == null -> DifferenceKind.SOURCE_ONLY
-                metadataMatches(source, destination) -> DifferenceKind.IDENTICAL
-                else -> DifferenceKind.DIFFERENT
-            }
+            val kind = classifyDifference(
+                source?.let { FileMetadata(it.length(), it.lastModified()) },
+                destination?.let { FileMetadata(it.length(), it.lastModified()) }
+            )
             ComparedFile(
                 relativePath = path,
                 kind = kind,
@@ -96,11 +108,4 @@ internal object FolderComparisonEngine {
             }
     }
 
-    private fun metadataMatches(first: DocumentFile, second: DocumentFile): Boolean {
-        if (first.length() != second.length()) return false
-        val firstModified = first.lastModified()
-        val secondModified = second.lastModified()
-        return firstModified <= 0L || secondModified <= 0L ||
-            kotlin.math.abs(firstModified - secondModified) <= 2_000L
-    }
 }

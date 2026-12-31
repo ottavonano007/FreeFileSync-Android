@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
 private fun ProjectHome() {
     val context = LocalContext.current
     val preferences = remember(context) {
-        context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        context.getSharedPreferences(PREFERENCES_NAME, 0)
     }
     val scope = rememberCoroutineScope()
 
